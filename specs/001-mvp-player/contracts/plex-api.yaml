@@ -1,0 +1,302 @@
+openapi: 3.0.3
+info:
+  title: AudioHub Plex Proxy API
+  description: Next.js API routes that proxy Plex Media Server API calls to handle CORS restrictions
+  version: 1.0.0
+  contact:
+    name: AudioHub MVP
+servers:
+  - url: /api/plex
+    description: Local development or production API routes
+
+paths:
+  /verify:
+    post:
+      summary: Verify Plex server connection
+      description: Validates that the provided Plex server URL and auth token are correct by making a test API call
+      operationId: verifyPlexConnection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - serverUrl
+                - authToken
+              properties:
+                serverUrl:
+                  type: string
+                  format: uri
+                  example: "https://192.168.1.100:32400"
+                  description: Plex server base URL (must be HTTP or HTTPS)
+                authToken:
+                  type: string
+                  minLength: 10
+                  example: "abc123xyz789token"
+                  description: X-Plex-Token from user's Plex settings
+      responses:
+        '200':
+          description: Connection verified successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - friendlyName
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  friendlyName:
+                    type: string
+                    example: "My Home Plex Server"
+                    description: Display name of the Plex server
+        '400':
+          description: Invalid request (missing or malformed fields)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "serverUrl and authToken are required"
+        '401':
+          description: Invalid Plex credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Invalid Plex credentials - check your auth token"
+        '404':
+          description: Plex server not found or unreachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Plex server not found - check your server URL"
+        '500':
+          description: Plex server error or network failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Unable to connect to Plex server"
+
+  /libraries:
+    get:
+      summary: List music libraries
+      description: Retrieves all music libraries available on the authenticated Plex server
+      operationId: listPlexLibraries
+      parameters:
+        - name: serverUrl
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+          example: "https://192.168.1.100:32400"
+          description: Plex server base URL
+        - name: authToken
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "abc123xyz789token"
+          description: X-Plex-Token for authentication
+      responses:
+        '200':
+          description: Libraries retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - libraries
+                properties:
+                  libraries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlexLibrary'
+              example:
+                libraries:
+                  - id: "1"
+                    title: "Music"
+                    type: "artist"
+                  - id: "5"
+                    title: "Podcasts"
+                    type: "artist"
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /tracks:
+    get:
+      summary: List tracks in a library
+      description: Retrieves all tracks within a specific Plex music library
+      operationId: listPlexTracks
+      parameters:
+        - name: serverUrl
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+          example: "https://192.168.1.100:32400"
+        - name: authToken
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "abc123xyz789token"
+        - name: libraryId
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "1"
+          description: Library ID from /libraries endpoint
+      responses:
+        '200':
+          description: Tracks retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tracks
+                properties:
+                  tracks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlexTrack'
+              example:
+                tracks:
+                  - id: "12345"
+                    title: "Bohemian Rhapsody"
+                    artist: "Queen"
+                    album: "A Night at the Opera"
+                    duration: 354
+                    streamUrl: "https://192.168.1.100:32400/library/parts/12345/stream.mp3?X-Plex-Token=abc"
+                  - id: "12346"
+                    title: "We Will Rock You"
+                    artist: "Queen"
+                    album: "News of the World"
+                    duration: 122
+                    streamUrl: "https://192.168.1.100:32400/library/parts/12346/stream.mp3?X-Plex-Token=abc"
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Library not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    PlexLibrary:
+      type: object
+      required:
+        - id
+        - title
+        - type
+      properties:
+        id:
+          type: string
+          description: Unique library identifier
+          example: "1"
+        title:
+          type: string
+          description: Library display name
+          example: "Music"
+        type:
+          type: string
+          description: Library type (typically "artist" for music)
+          example: "artist"
+
+    PlexTrack:
+      type: object
+      required:
+        - id
+        - title
+        - streamUrl
+      properties:
+        id:
+          type: string
+          description: Unique track identifier
+          example: "12345"
+        title:
+          type: string
+          description: Track title
+          example: "Bohemian Rhapsody"
+        artist:
+          type: string
+          nullable: true
+          description: Artist name (optional)
+          example: "Queen"
+        album:
+          type: string
+          nullable: true
+          description: Album name (optional)
+          example: "A Night at the Opera"
+        duration:
+          type: integer
+          nullable: true
+          description: Track duration in seconds (optional)
+          example: 354
+        streamUrl:
+          type: string
+          format: uri
+          description: Direct Plex stream URL with embedded auth token
+          example: "https://192.168.1.100:32400/library/parts/12345/stream.mp3?X-Plex-Token=abc"
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: User-friendly error message
+          example: "Invalid Plex credentials - check your auth token"
+
+  securitySchemes: {}
+
+tags:
+  - name: Plex Proxy
+    description: API routes for proxying Plex Media Server API calls

@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:github.com)",
+      "Bash(brew install:*)",
+      "Bash(uv tool install:*)",
+      "Bash(uv tool update-shell:*)",
+      "Bash(export PATH=\"/Users/jerry/.local/bin:$PATH\")",
+      "Bash(specify --help:*)"
+    ]
+  }
+}

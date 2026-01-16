@@ -6,7 +6,10 @@
       "Bash(uv tool install:*)",
       "Bash(uv tool update-shell:*)",
       "Bash(export PATH=\"/Users/jerry/.local/bin:$PATH\")",
-      "Bash(specify --help:*)"
+      "Bash(specify --help:*)",
+      "Bash(git fetch:*)",
+      "Bash(ls:*)",
+      "Bash(.specify/scripts/bash/create-new-feature.sh:*)"
     ]
   }
 }
